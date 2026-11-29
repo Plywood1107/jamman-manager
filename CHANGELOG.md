@@ -11,6 +11,17 @@ aims to follow [Semantic Versioning](https://semver.org/).
 - Creating or editing a patch no longer marks it as a JamMan Stereo patch on other JamMan models.
   The app keeps the `device` the patch already has; a new patch takes the one its neighbours use,
   or the one its folder implies (`JamManDelay/`), and only falls back to `JamManStereo` (#136).
+- Editing a patch keeps its `<Metadata>` (e.g. `<Author>DigiTech</Author>` on factory patches)
+  instead of emptying it (#138).
+- Over USB, the app finds any DigiTech serial device and lets the pedal's own family check decide,
+  so JamMan models whose USB product ID differs from the Stereo's are no longer missed (#138).
+- On Linux, when the pedal is found but the user may not open its serial port, the app says so and
+  explains how to join the `dialout` group, instead of showing the system's "Permission denied".
+
+### Added
+
+- The patch form warns when a picked WAV is longer than 10 minutes, the longest loop the JamMan
+  Solo XT takes (#138).
 
 ## [0.1.0-rc.1] - 2026-11-10
 

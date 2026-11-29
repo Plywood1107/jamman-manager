@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findJamManPorts, type SerialPortInfo } from './serialTransport.js';
+import { explainOpenError, findJamManPorts, type SerialPortInfo } from './serialTransport.js';
 
 const list = (ports: SerialPortInfo[]) => () => Promise.resolve(ports);
 
@@ -27,5 +27,25 @@ describe('findJamManPorts', () => {
       'darwin',
     );
     expect(ports).toEqual(['/dev/cu.usbmodem101', '/dev/cu.usbmodem201']);
+  });
+});
+
+describe('explainOpenError', () => {
+  // What serialport's Linux binding reports for EACCES.
+  const denied = new Error('Error: Permission denied, cannot open /dev/ttyACM0');
+
+  it('tells a Linux user without access to the port how to get it', () => {
+    const explained = explainOpenError(denied, '/dev/ttyACM0', 'linux') as Error;
+    expect(explained.message).toMatch(/connected on \/dev\/ttyACM0/);
+    expect(explained.message).toMatch(/sudo usermod -aG dialout \$USER/);
+    expect(explained.message).toMatch(/restart the computer/);
+    expect(explained.cause).toBe(denied);
+  });
+
+  it('passes every other error on unchanged', () => {
+    expect(explainOpenError(denied, '/dev/cu.usbmodem101', 'darwin')).toBe(denied);
+    expect(explainOpenError(denied, 'COM3', 'win32')).toBe(denied);
+    const busy = new Error('Error: Resource busy, cannot open /dev/ttyACM0');
+    expect(explainOpenError(busy, '/dev/ttyACM0', 'linux')).toBe(busy);
   });
 });
