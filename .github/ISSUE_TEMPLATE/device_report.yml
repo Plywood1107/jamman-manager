@@ -1,0 +1,71 @@
+name: Device report
+description: Help support a JamMan model, or confirm one, with your pedal's folder names and XML files
+title: '[Device] '
+labels: ['device-report']
+assignees: RenanDiaz
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! With your report a JamMan model can be supported without anyone buying one. What is already known is listed in [docs/devices.md](https://github.com/RenanDiaz/jamman-manager/blob/main/docs/devices.md).
+
+        **Please don't attach audio.** Only folder names and the small `.xml` files are needed. If a patch name is private, replace it with `…` before pasting.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: As printed on the pedal.
+      placeholder: JamMan Delay
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: If you know it. Over USB, the app shows it in the Pedal dialog.
+      placeholder: '1.3'
+  - type: input
+    id: folder
+    attributes:
+      label: Bank folder name
+      description: The folder on the card that holds `Patch01`, `Patch02`, and so on.
+      placeholder: JamManDelay
+    validations:
+      required: true
+  - type: textarea
+    id: layout
+    attributes:
+      label: Folder layout
+      description: |
+        The folders and files of one or two patches. On macOS or Linux, `find /Volumes/JAMMAN | head -40` prints it (use your card's path). On Windows, `tree /F E:\` does (use your card's drive). A screenshot also works.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: patch_xml
+    attributes:
+      label: patch.xml
+      description: The contents of `Patch01/patch.xml`. Use one the pedal created, not one this app wrote.
+      render: xml
+    validations:
+      required: true
+  - type: textarea
+    id: phrase_xml
+    attributes:
+      label: phrase.xml
+      description: The contents of `Patch01/PhraseA/phrase.xml`.
+      render: xml
+    validations:
+      required: true
+  - type: textarea
+    id: usb
+    attributes:
+      label: USB (optional)
+      description: |
+        If you connect the pedal over USB: does the app find it? And what are its USB vendor and product IDs? On macOS: System Information → USB. On Windows: Device Manager → the pedal's port → Properties → Details → Hardware IDs. On Linux: `lsusb`.
+      placeholder: 'Found: yes. IDs: 1210:0020'
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Number of slots, loop length limits, anything that worked differently.

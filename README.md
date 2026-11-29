@@ -26,6 +26,8 @@ Built with Electron, React and TypeScript. Runs on macOS, Windows and Linux.
 
 ## Using it with the pedal
 
+JamMan Manager is built and tested with the **JamMan Stereo**. The JamMan Delay and Solo XT use the same card layout, but nobody has tested them with this app yet. [docs/devices.md](docs/devices.md) lists what is confirmed for each model, and how to help add one.
+
 The JamMan Stereo stores each patch as a folder with an XML file and one folder per phrase, both in its internal memory and on the SD card:
 
 ```
@@ -66,6 +68,8 @@ What is different over USB:
 - **Undo never moves audio twice**: audio an undo may need is kept on the pedal itself until it can no longer be undone, and is freed when you disconnect.
 - **The app follows the pedal**: the patch loaded on the pedal is marked "On pedal" and changes as you step through patches with your foot, and the header shows it. Before changing that patch, or while the pedal holds an unsaved recording, the app asks first; afterwards the pedal reloads the patch, so it plays the new version without switching patches.
 - **The pedal dialog** shows both banks with their free space, downloads a bank's audio, sets what each footswitch button does (the pedal keeps it when turned off), and disconnects.
+
+**On Linux**, the app needs permission to use the pedal's serial port. If the pedal is on and connected but the app doesn't find it, add your user to the `dialout` group (`sudo usermod -aG dialout $USER`; on Arch-based systems the group is `uucp`), then restart the computer. Logging out is not always enough: run `groups`, and if `dialout` is not listed, the session is still the old one.
 
 The USB protocol, and what was learned about the pedal while testing it, is documented in [docs/usb-protocol.md](docs/usb-protocol.md).
 
