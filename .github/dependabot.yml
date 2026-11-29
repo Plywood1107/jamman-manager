@@ -4,7 +4,11 @@ updates:
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
-      interval: 'weekly'
+      interval: 'monthly'
+    # Waits a week after a release before proposing it, so a broken or
+    # compromised release has time to be caught and pulled first.
+    cooldown:
+      default-days: 7
     groups:
       github-actions-minor-patch:
         update-types:
@@ -12,12 +16,21 @@ updates:
           - 'patch'
 
   # Maintain dependencies for npm.
-  # Minor and patch updates arrive as one grouped PR per week; major updates
+  # Minor and patch updates arrive as one grouped PR per month; major updates
   # stay as individual PRs so their breaking changes can be reviewed on their own.
+  # Security updates are not affected by this schedule or the cooldown.
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
-      interval: 'weekly'
+      interval: 'monthly'
+    cooldown:
+      default-days: 7
+    ignore:
+      # @types/node follows the Node major in package.json "engines", not the
+      # newest Node release; bump its major by hand when engines changes.
+      - dependency-name: '@types/node'
+        update-types:
+          - 'version-update:semver-major'
     groups:
       npm-minor-patch:
         update-types:
