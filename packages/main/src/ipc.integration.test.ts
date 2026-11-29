@@ -421,6 +421,35 @@ describe('patches:create', () => {
     );
   });
 
+  it("writes the device the folder's other patches use (a JamMan Delay card)", async () => {
+    for (const dir of ['Patch01', 'Patch02', 'Patch03']) {
+      const file = path.join(sd.path, dir, 'patch.xml');
+      fs.writeFileSync(
+        file,
+        patchXml(dir).replace('device="JamManStereo"', 'device="JamManDelay"'),
+      );
+    }
+    await expect(app.invoke('patches:create', form())).resolves.toBe(true);
+    expect(patchXml('Patch04')).toContain('device="JamManDelay"');
+  });
+
+  it('writes the device an empty JamManDelay folder implies', async () => {
+    const card = createTempDir('jamman-card-');
+    try {
+      const bank = path.join(card.path, 'JamManDelay');
+      fs.mkdirSync(bank);
+      await app.selectFolder(bank);
+      await expect(
+        app.invoke('patches:create', form({ basePath: bank, directory: 'Patch01' })),
+      ).resolves.toBe(true);
+      expect(fs.readFileSync(path.join(bank, 'Patch01', 'patch.xml'), 'utf-8')).toContain(
+        'device="JamManDelay"',
+      );
+    } finally {
+      card.cleanup();
+    }
+  });
+
   it('refuses to create over an existing patch and leaves it intact', async () => {
     const before = patchXml('Patch01');
     await expect(app.invoke('patches:create', form({ directory: 'Patch01' }))).rejects.toThrow(
@@ -436,6 +465,28 @@ describe('patches:update', () => {
 
   const existingPhrase = (dir: string, phrase: string) =>
     phraseForm(phrase, path.join(sd.path, dir, phrase, 'phrase.wav'));
+
+  it("keeps the patch's device instead of writing the JamMan Stereo one", async () => {
+    const file = path.join(sd.path, 'Patch02', 'patch.xml');
+    fs.writeFileSync(
+      file,
+      patchXml('Patch02').replace('device="JamManStereo"', 'device="JamManDelay"'),
+    );
+    await expect(
+      app.invoke('patches:update', {
+        basePath: sd.path,
+        directory: 'Patch02',
+        patchName: 'Renamed',
+        rhythmType: 'Silence',
+        stopMode: 'StopInstantly',
+        settingsVersion: '1',
+        patchID: SD_FIXTURE_PATCHES[1].id,
+        patchOriginID: 'origin-1',
+        phrases: [existingPhrase('Patch02', 'PhraseA')],
+      }),
+    ).resolves.toBe(true);
+    expect(patchXml('Patch02')).toContain('device="JamManDelay"');
+  });
 
   it('rewrites the XML, bumps SettingsVersion, keeps IDs and drops removed phrases', async () => {
     await expect(
@@ -457,6 +508,7 @@ describe('patches:update', () => {
     expect(xml).toContain('<SettingsVersion>2</SettingsVersion>');
     expect(xml).toContain(`<ID>${SD_FIXTURE_PATCHES[1].id}</ID>`);
     expect(xml).toContain('<OriginID>origin-1</OriginID>');
+    expect(xml).toContain('device="JamManStereo"');
     expect(fs.existsSync(path.join(sd.path, 'Patch02', 'PhraseB'))).toBe(false);
     const phrase = fs.readFileSync(path.join(sd.path, 'Patch02', 'PhraseA', 'phrase.xml'), 'utf-8');
     expect(phrase).toContain('<ID>000000b0-0000-4000-8000-000000000021</ID>');
