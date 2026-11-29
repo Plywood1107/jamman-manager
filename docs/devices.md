@@ -1,0 +1,41 @@
+# Supported JamMan models
+
+This page records what is **confirmed** about each JamMan model, and how. It only changes when evidence arrives: a test on a real pedal, or the files of a real card. A model that "should work the same" is listed as **assumed** until then.
+
+To add a model or confirm something below, open a [device report](https://github.com/RenanDiaz/jamman-manager/issues/new?template=device_report.yml).
+
+## Summary
+
+| Model          | Bank folder    | Card layout and XML     | USB protocol            | Tested with this app                         |
+| -------------- | -------------- | ----------------------- | ----------------------- | -------------------------------------------- |
+| JamMan Stereo  | `JamManStereo` | confirmed               | confirmed (`1210:0020`) | yes: card and USB, firmware 1.3 (2026-11-08) |
+| JamMan Delay   | `JamManDelay`  | confirmed (third party) | confirmed (third party) | no                                           |
+| JamMan Solo XT | `JamManSoloXT` | confirmed (third party) | assumed                 | no                                           |
+| JamMan Solo HD | unknown        | unknown                 | unknown                 | no                                           |
+
+"Third party" means the evidence comes from another project, with its source linked below, not from a pedal tested with JamMan Manager.
+
+## JamMan Stereo
+
+- **Evidence:** this project's own pedal (firmware 1.3). Reading and writing were verified on the card and over USB; see [usb-protocol.md](usb-protocol.md).
+- **USB:** vendor `0x1210`, product `0x0020`, CDC-ACM serial port, family ID `93` in `WhoAmI`.
+- **Layout:** `JamManStereo/PatchNN/patch.xml`, `PatchNN/PhraseX/phrase.xml` and `phrase.wav` (44.1 kHz, 16-bit). The same layout is used in internal memory (`/mnt/nandfs/JamManStereo/`) and on the SD card (`/mnt/sdfs/JamManStereo/`).
+- **Open:** the longest loop the pedal accepts. The app warns above 10 minutes, the Solo XT's limit (see below), but this is not confirmed for the Stereo.
+
+## JamMan Delay
+
+- **Evidence:** a factory patch's `patch.xml` and `phrase.xml`, read over USB from a real pedal, in [evidence/jamman-delay-2026-11-20/](evidence/jamman-delay-2026-11-20/SOURCE.md). The same contributor's folder listing over USB (13 patches, `Patch01/PhraseA/phrase.wav`) is recorded in [Suilui1/jamman-card-tool](https://github.com/Suilui1/jamman-card-tool#card-layout) (2026-11-23).
+- **Layout:** same as the Stereo, with the bank folder `JamManDelay` and `device="JamManDelay"` in `patch.xml`. JamMan Manager keeps that value when it writes patches (#136).
+- **USB:** the pedal speaks Greenglass and reports `/mnt/nandfs/JamManDelay/` as its bank. Its **product ID is not confirmed**, so the app looks for any DigiTech (`0x1210`) serial port and checks the family ID instead.
+- **Open:** a first test of JamMan Manager on a real Delay, by card reader and over USB.
+
+## JamMan Solo XT
+
+- **Evidence:** the author of [Suilui1/jamman-card-tool](https://github.com/Suilui1/jamman-card-tool#card-layout) uses one daily. They report the layout as verified on hardware (2026-10-26).
+- **Layout:** `JamManSoloXT/PatchNN/patch.xml` and `PatchNN/PhraseA/phrase.wav` and `phrase.xml`, with the same XML elements as the Stereo. Next to the bank folder, `JamManSoloXT.xml` holds the pedal's own settings. Leave it alone.
+- **Loop length:** the Solo XT manual (p. 60) gives "Max. Individual Loop Time: 10 minutes". Longer loops appear on the card, but the pedal does not recognise them.
+- **Open:** whether it speaks Greenglass over USB, and whether JamMan Manager reads and writes its cards correctly.
+
+## JamMan Solo HD
+
+Nothing is confirmed yet. A device report with its card's folder names and XML would be the first step.
