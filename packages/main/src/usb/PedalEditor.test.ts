@@ -183,6 +183,49 @@ describe('edit', () => {
   });
 });
 
+describe('device attribute', () => {
+  const deviceOf = (root: string, dir: string) =>
+    /device="([^"]*)"/.exec(pedal.files.get(`${root}${dir}/patch.xml`)!.toString())?.[1];
+  const asDelay = (dir: string) =>
+    pedal.setFile(
+      `${ROOT}${dir}/patch.xml`,
+      patchXml(dir).replace('device="JamManStereo"', 'device="JamManDelay"'),
+    );
+
+  it("an edit keeps the patch's device", async () => {
+    asDelay('Patch01');
+    await editor.updatePatch('internal', form('Patch01'));
+    expect(deviceOf(ROOT, 'Patch01')).toBe('JamManDelay');
+  });
+
+  it("a new patch takes the device of the bank's other patches", async () => {
+    for (const dir of ['Patch01', 'Patch02', 'Patch03']) asDelay(dir);
+    await editor.createPatch(
+      'internal',
+      form('Patch10', { phrases: [phrase('Patch10', 'PhraseA', '/Users/me/new.wav')] }),
+    );
+    expect(deviceOf(ROOT, 'Patch10')).toBe('JamManDelay');
+  });
+
+  it('a new patch in an empty bank takes the device its folder implies', async () => {
+    const root = '/mnt/sdfs/JamManDelay/';
+    pedal.folders.add('/mnt/sdfs/');
+    pedal.folders.add(root);
+    const client = new GreenglassClient(pedal.transport, { requestTimeoutMs: 500 });
+    const delay = new PedalEditor(client, () => root, createWriteGuard([root]), silentLog, {
+      readLocalFile: async path => LOCAL[path],
+    });
+    await delay.createPatch(
+      'sd',
+      form('Patch01', {
+        basePath: 'jamman-pedal://sd',
+        phrases: [phrase('Patch01', 'PhraseA', '/Users/me/new.wav')],
+      }),
+    );
+    expect(deviceOf(root, 'Patch01')).toBe('JamManDelay');
+  });
+});
+
 describe('create', () => {
   it('creates a patch in a free slot with the uploaded audio', async () => {
     await editor.createPatch(

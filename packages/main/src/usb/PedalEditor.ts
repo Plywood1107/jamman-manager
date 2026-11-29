@@ -29,7 +29,13 @@ import type {
   SnapshotScope,
   UndoSnapshotInfo,
 } from '@app/preload/ipc-contract';
-import { buildPatchXml, buildPhraseXml } from '../patchXml.js';
+import {
+  buildPatchXml,
+  buildPhraseXml,
+  DEFAULT_DEVICE,
+  deviceFromFolderName,
+  readPatchDevice,
+} from '../patchXml.js';
 import { PatchRestoreError } from '../PatchRestore.js';
 import { SecureXMLParser } from '../SecureXMLParser.js';
 import {
@@ -233,6 +239,34 @@ export class PedalEditor {
     return { id, originId };
   }
 
+  /** The `device` of a patch on the pedal, or null (no patch.xml, or none in it). */
+  async #patchDevice(folder: string): Promise<string | null> {
+    try {
+      return readPatchDevice(await this.client.readFile(`${folder}patch.xml`));
+    } catch (error) {
+      if (error instanceof GreenglassConnectionError) throw error;
+      return null;
+    }
+  }
+
+  /**
+   * The `device` to write in a patch.xml: the one the patch already has (an
+   * edit), else the one the other patches of the bank use, else the one the
+   * bank folder implies (`/mnt/sdfs/JamManDelay/`), else the JamMan Stereo's.
+   */
+  async #resolveDevice(bank: PedalBankId, ownDir?: string): Promise<string> {
+    if (ownDir) {
+      const own = await this.#patchDevice(this.#patchFolder(bank, ownDir));
+      if (own) return own;
+    }
+    for (const dir of await this.listPatchDirs(bank)) {
+      if (dir === ownDir) continue;
+      const device = await this.#patchDevice(this.#patchFolder(bank, dir));
+      if (device) return device;
+    }
+    return deviceFromFolderName(this.bankRoot(bank)) ?? DEFAULT_DEVICE;
+  }
+
   #checkPhrases(form: PatchForm, ownWav: (phrase: string) => string): void {
     if (!Array.isArray(form.phrases) || form.phrases.length === 0) {
       throw new Error('A patch needs at least one phrase');
@@ -291,6 +325,7 @@ export class PedalEditor {
         settingsVersion: 1,
         id: randomUUID(),
         originId: randomUUID(),
+        device: await this.#resolveDevice(bank),
       });
       await this.#files.writeFileAtomic(`${folder}patch.xml`, Buffer.from(patchXml));
     } catch (error) {
@@ -350,7 +385,8 @@ export class PedalEditor {
       throw error;
     }
 
-    // 2. Read the IDs to keep before any phrase.xml is touched.
+    // 2. Read the IDs (and the patch's device) to keep before any XML is touched.
+    const device = await this.#resolveDevice(bank, form.directory);
     const ids = new Map<string, { id: string; originId: string }>();
     for (const phrase of form.phrases)
       ids.set(phrase.name, await this.#phraseIds(folder, phrase.name));
@@ -376,6 +412,7 @@ export class PedalEditor {
       settingsVersion: Number(form.settingsVersion || '0') + 1,
       id: form.patchID || randomUUID(),
       originId: form.patchOriginID || randomUUID(),
+      device,
     });
     await this.#files.writeFileAtomic(`${folder}patch.xml`, Buffer.from(patchXml, 'utf8'));
     for (const phrase of form.phrases) {

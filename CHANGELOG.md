@@ -6,6 +6,12 @@ aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Creating or editing a patch no longer marks it as a JamMan Stereo patch on other JamMan models.
+  The app keeps the `device` the patch already has; a new patch takes the one its neighbours use,
+  or the one its folder implies (`JamManDelay/`), and only falls back to `JamManStereo` (#136).
+
 ## [0.1.0-rc.1] - 2026-11-10
 
 First release candidate. The macOS and Windows installers are **not signed** yet: macOS asks you

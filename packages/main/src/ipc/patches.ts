@@ -18,7 +18,13 @@ import { SecureXMLParser } from '../SecureXMLParser.js';
 import type { IpcDeps } from './deps.js';
 import { errorMessage, ipcError } from './errors.js';
 import { isPedalPath, parseBankPath } from '../usb/pedalPaths.js';
-import { buildPatchXml, buildPhraseXml } from '../patchXml.js';
+import {
+  buildPatchXml,
+  buildPhraseXml,
+  DEFAULT_DEVICE,
+  deviceFromFolderName,
+  readPatchDevice,
+} from '../patchXml.js';
 
 export { escapeXml } from '../patchXml.js';
 
@@ -77,6 +83,40 @@ export function createPatchHandlers({
   IpcDeps,
   'fs' | 'fse' | 'log' | 'folderAccess' | 'operationQueue' | 'lockManager' | 'patchCache' | 'pedal'
 >): IpcHandlers<PatchChannel> {
+  /**
+   * The `device` to write in a patch.xml of `basePath`: the one the patch
+   * already has (an edit), else the one its neighbours use, else the one the
+   * folder name implies (`JamManDelay/`), else the JamMan Stereo's. Keeps the
+   * app from turning another model's patches into JamMan Stereo ones.
+   */
+  function resolveDevice(basePath: string, ownDir?: string): string {
+    const readDevice = (dir: string): string | null => {
+      try {
+        const file = PathValidator.safeJoin(basePath, dir, 'patch.xml');
+        return fs.existsSync(file) ? readPatchDevice(fs.readFileSync(file, 'utf-8')) : null;
+      } catch {
+        return null;
+      }
+    };
+    if (ownDir) {
+      const own = readDevice(ownDir);
+      if (own) return own;
+    }
+    try {
+      const siblings = fs
+        .readdirSync(basePath)
+        .filter(d => PathValidator.isValidPatchDir(d) && d !== ownDir)
+        .sort();
+      for (const dir of siblings) {
+        const device = readDevice(dir);
+        if (device) return device;
+      }
+    } catch {
+      // An unreadable folder only loses the hint.
+    }
+    return deviceFromFolderName(basePath) ?? DEFAULT_DEVICE;
+  }
+
   /**
    * Security: a WAV a pedal patch takes from the computer must be one the user
    * may read (picked in the dialog, or inside the approved folder). The pedal's
@@ -359,6 +399,7 @@ export function createPatchHandlers({
                 settingsVersion: 1,
                 id: randomUUID(),
                 originId: randomUUID(),
+                device: resolveDevice(basePath),
               });
               fs.writeFileSync(path.join(patchDir, 'patch.xml'), patchXml, 'utf-8');
 
@@ -459,6 +500,7 @@ export function createPatchHandlers({
                 settingsVersion: Number(settingsVersion || '0') + 1,
                 id: patchID || randomUUID(),
                 originId: patchOriginID || randomUUID(),
+                device: resolveDevice(basePath, directory),
               });
               fs.writeFileSync(path.join(patchDir, 'patch.xml'), patchXml, 'utf-8');
 
