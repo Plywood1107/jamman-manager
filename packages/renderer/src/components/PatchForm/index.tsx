@@ -15,7 +15,8 @@ import {
   Select,
 } from '../../ui';
 import { RHYTHM_LABEL, RHYTHM_ORDER, STOP_MODES } from '../../utils/patchView';
-import { fileName } from '../../utils/format';
+import { fileName, formatTime } from '../../utils/format';
+import { MAX_LOOP_SECONDS } from '../../utils/pedal';
 import s from './PatchForm.module.css';
 
 type PhraseForm = {
@@ -67,6 +68,8 @@ export const PatchForm: FC<Props> = ({
   );
   const [isEditing, setIsEditing] = useState(() => !!initialData);
   const [error, setError] = useState<string | null>(null);
+  /** Length in seconds of WAVs picked in this form that are too long for the pedal, by phrase. */
+  const [tooLong, setTooLong] = useState<Record<string, number>>({});
 
   const addPhrase = () => {
     const nextChar = String.fromCharCode(65 + phrases.length); // A, B, C...
@@ -89,6 +92,17 @@ export const PatchForm: FC<Props> = ({
     const updated = [...phrases];
     updated[index].wavPath = filePath;
     setPhrases(updated);
+
+    const phraseName = updated[index].name;
+    const { duration } = await window.electronAPI
+      .validateWav(filePath)
+      .catch(() => ({ duration: undefined }));
+    setTooLong(previous => {
+      const next = { ...previous };
+      delete next[phraseName];
+      if (duration !== undefined && duration > MAX_LOOP_SECONDS) next[phraseName] = duration;
+      return next;
+    });
   };
 
   const updatePhrase = (index: number, changes: Partial<PhraseForm>) => {
@@ -327,6 +341,18 @@ export const PatchForm: FC<Props> = ({
           </p>
         </Notice>
       )}
+
+      {Object.entries(tooLong)
+        .filter(([name]) => phrases.some(p => p.name === name))
+        .map(([name, seconds]) => (
+          <Notice key={name} tone="warning" role="status">
+            <p>
+              {name.replace(/^Phrase/, 'Phrase ')} is {formatTime(seconds)} long. The JamMan takes
+              loops of up to {MAX_LOOP_SECONDS / 60} minutes; a longer one may not play on the
+              pedal.
+            </p>
+          </Notice>
+        ))}
 
       {error && (
         <Notice tone="danger" role="alert">

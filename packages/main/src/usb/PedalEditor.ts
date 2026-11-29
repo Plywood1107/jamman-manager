@@ -35,6 +35,7 @@ import {
   DEFAULT_DEVICE,
   deviceFromFolderName,
   readPatchDevice,
+  readPatchMetadata,
 } from '../patchXml.js';
 import { PatchRestoreError } from '../PatchRestore.js';
 import { SecureXMLParser } from '../SecureXMLParser.js';
@@ -239,14 +240,20 @@ export class PedalEditor {
     return { id, originId };
   }
 
-  /** The `device` of a patch on the pedal, or null (no patch.xml, or none in it). */
-  async #patchDevice(folder: string): Promise<string | null> {
+  /** A patch's patch.xml on the pedal, or null when it has none; a lost connection throws. */
+  async #readPatchXml(folder: string): Promise<Buffer | null> {
     try {
-      return readPatchDevice(await this.client.readFile(`${folder}patch.xml`));
+      return await this.client.readFile(`${folder}patch.xml`);
     } catch (error) {
       if (error instanceof GreenglassConnectionError) throw error;
       return null;
     }
+  }
+
+  /** The `device` of a patch on the pedal, or null (no patch.xml, or none in it). */
+  async #patchDevice(folder: string): Promise<string | null> {
+    const xml = await this.#readPatchXml(folder);
+    return xml === null ? null : readPatchDevice(xml);
   }
 
   /**
@@ -385,8 +392,10 @@ export class PedalEditor {
       throw error;
     }
 
-    // 2. Read the IDs (and the patch's device) to keep before any XML is touched.
+    // 2. Read what to keep (IDs, the patch's device and metadata) before any XML is touched.
     const device = await this.#resolveDevice(bank, form.directory);
+    const currentXml = await this.#readPatchXml(folder);
+    const metadata = currentXml === null ? null : readPatchMetadata(currentXml);
     const ids = new Map<string, { id: string; originId: string }>();
     for (const phrase of form.phrases)
       ids.set(phrase.name, await this.#phraseIds(folder, phrase.name));
@@ -413,6 +422,7 @@ export class PedalEditor {
       id: form.patchID || randomUUID(),
       originId: form.patchOriginID || randomUUID(),
       device,
+      metadata,
     });
     await this.#files.writeFileAtomic(`${folder}patch.xml`, Buffer.from(patchXml, 'utf8'));
     for (const phrase of form.phrases) {

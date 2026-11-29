@@ -14,8 +14,13 @@ import type { GreenglassTransport } from './GreenglassClient.js';
 /** Largest piece handed to the OS at once: well under the serial output queue (about 1 KB). */
 export const WRITE_PIECE_BYTES = 512;
 
-/** USB IDs of the JamMan Stereo (and of the JamMan family that shares its USB stack). */
+/** USB vendor ID of DigiTech: every JamMan reports it. */
 export const JAMMAN_USB_VENDOR_ID = '1210';
+/**
+ * USB product ID of the JamMan Stereo. Other models (Delay, Solo XT) speak the
+ * same protocol, but nobody has confirmed their product ID, so it only orders
+ * the ports: the pedal's own `whoAmI` family check decides what is a JamMan.
+ */
 export const JAMMAN_USB_PRODUCT_ID = '0020';
 
 export type SerialPortInfo = {
@@ -35,20 +40,22 @@ export function preferCalloutDevice(path: string, platform: NodeJS.Platform = pr
   return platform === 'darwin' ? path.replace(/^\/dev\/tty\./, '/dev/cu.') : path;
 }
 
-/** Serial ports that belong to a JamMan, by USB vendor and product ID. */
+/**
+ * Serial ports that may be a JamMan: any DigiTech device (by USB vendor ID),
+ * those with the JamMan Stereo's product ID first. Filtering by product ID
+ * would miss a model whose ID differs; the connection checks the device family.
+ */
 export async function findJamManPorts(
   listPorts: ListPorts = () => SerialPort.list(),
   platform: NodeJS.Platform = process.platform,
 ): Promise<string[]> {
   const ports = await listPorts();
-  const paths = ports
-    .filter(
-      p =>
-        p.vendorId?.toLowerCase() === JAMMAN_USB_VENDOR_ID &&
-        p.productId?.toLowerCase() === JAMMAN_USB_PRODUCT_ID,
-    )
-    .map(p => preferCalloutDevice(p.path, platform));
-  return [...new Set(paths)];
+  const digitech = ports.filter(p => p.vendorId?.toLowerCase() === JAMMAN_USB_VENDOR_ID);
+  const knownFirst = [
+    ...digitech.filter(p => p.productId?.toLowerCase() === JAMMAN_USB_PRODUCT_ID),
+    ...digitech.filter(p => p.productId?.toLowerCase() !== JAMMAN_USB_PRODUCT_ID),
+  ];
+  return [...new Set(knownFirst.map(p => preferCalloutDevice(p.path, platform)))];
 }
 
 /** Opens a serial port and adapts it to `GreenglassTransport`. */

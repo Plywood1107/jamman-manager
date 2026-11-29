@@ -24,6 +24,7 @@ import {
   DEFAULT_DEVICE,
   deviceFromFolderName,
   readPatchDevice,
+  readPatchMetadata,
 } from '../patchXml.js';
 
 export { escapeXml } from '../patchXml.js';
@@ -83,6 +84,16 @@ export function createPatchHandlers({
   IpcDeps,
   'fs' | 'fse' | 'log' | 'folderAccess' | 'operationQueue' | 'lockManager' | 'patchCache' | 'pedal'
 >): IpcHandlers<PatchChannel> {
+  /** A patch's patch.xml, or null when it cannot be read. */
+  function readPatchFile(basePath: string, dir: string): string | null {
+    try {
+      const file = PathValidator.safeJoin(basePath, dir, 'patch.xml');
+      return fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * The `device` to write in a patch.xml of `basePath`: the one the patch
    * already has (an edit), else the one its neighbours use, else the one the
@@ -91,12 +102,8 @@ export function createPatchHandlers({
    */
   function resolveDevice(basePath: string, ownDir?: string): string {
     const readDevice = (dir: string): string | null => {
-      try {
-        const file = PathValidator.safeJoin(basePath, dir, 'patch.xml');
-        return fs.existsSync(file) ? readPatchDevice(fs.readFileSync(file, 'utf-8')) : null;
-      } catch {
-        return null;
-      }
+      const xml = readPatchFile(basePath, dir);
+      return xml === null ? null : readPatchDevice(xml);
     };
     if (ownDir) {
       const own = readDevice(ownDir);
@@ -492,7 +499,8 @@ export function createPatchHandlers({
               fse.copySync(patchDir, backupDir);
               log.info(`Created backup: ${backupDir}`);
 
-              // Overwrite patch.xml
+              // Overwrite patch.xml, keeping what the form does not edit (device, metadata)
+              const currentXml = readPatchFile(basePath, directory);
               const patchXml = buildPatchXml({
                 patchName,
                 rhythmType,
@@ -501,6 +509,7 @@ export function createPatchHandlers({
                 id: patchID || randomUUID(),
                 originId: patchOriginID || randomUUID(),
                 device: resolveDevice(basePath, directory),
+                metadata: currentXml === null ? null : readPatchMetadata(currentXml),
               });
               fs.writeFileSync(path.join(patchDir, 'patch.xml'), patchXml, 'utf-8');
 

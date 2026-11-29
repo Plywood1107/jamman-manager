@@ -26,6 +26,14 @@ export function pedalFolderLabel(path: string | null, pedal: PedalInfo | null): 
   return `${pedal?.name ?? 'JamMan'} (USB), ${bankLabel}`;
 }
 
+/**
+ * Longest loop a JamMan takes, in seconds. The JamMan Solo XT manual (p. 60)
+ * says "Max. Individual Loop Time: 10 minutes"; longer loops show up on the
+ * card but the pedal does not recognise them. Not yet confirmed on a Stereo,
+ * so the app warns instead of refusing.
+ */
+export const MAX_LOOP_SECONDS = 600;
+
 /** Measured on a JamMan Stereo: reading ~1.3 MB/s, writing ~1.5 MB/s. */
 const BYTES_PER_SECOND = { download: 1.3e6, upload: 1.5e6 } as const;
 
