@@ -6,6 +6,13 @@ aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
+First stable release. It includes everything in 0.1.0-rc.1 below, plus the changes in this section.
+The macOS and Windows installers are still **not signed**: macOS asks you to allow the app in
+System Settings → Privacy & Security the first time, Windows SmartScreen warns before installing,
+and auto-update does not work on macOS until the app is signed and notarized.
+
 ### Fixed
 
 - Creating or editing a patch no longer marks it as a JamMan Stereo patch on other JamMan models.
@@ -16,14 +23,23 @@ aims to follow [Semantic Versioning](https://semver.org/).
 - Over USB, the app finds any DigiTech serial device and lets the pedal's own family check decide,
   so JamMan models whose USB product ID differs from the Stereo's are no longer missed (#138).
 - On Linux, when the pedal is found but the user may not open its serial port, the app says so and
-  explains how to join the `dialout` group, instead of showing the system's "Permission denied".
+  explains how to join the `dialout` group, instead of showing the system's "Permission denied" (#140).
 - When another program has the pedal's serial port open (DigiTech's JamManager, a serial terminal),
-  the app says so instead of showing "Resource busy" or "Access denied".
+  the app says so instead of showing "Resource busy" or "Access denied" (#141).
 
 ### Added
 
 - The patch form warns when a picked WAV is longer than 10 minutes, the longest loop the JamMan
   Solo XT takes (#138).
+- `docs/devices.md`: which JamMan models are confirmed (Stereo, Delay, Solo XT, Solo HD) and on
+  what evidence, plus a "Device report" issue form to help support a model without owning one (#139).
+
+### Changed
+
+- Electron 45.2.3 → 45.4.1 and music-metadata 11.16.1 → 12.8.0, plus minor and patch updates of
+  the build and test tooling (#129, #130, #146, #147).
+- Dependabot proposes updates monthly, a week after each release (#142).
+- `lint-staged` is a root devDependency, so the pre-commit hook finds it after `npm ci`.
 
 ## [0.1.0-rc.1] - 2026-11-10
 
@@ -97,5 +113,6 @@ work on macOS until the app is signed and notarized.
 - Initial version: read, rename, reorder and delete JamMan Stereo patches from an SD card,
   with audio preview, backups (ZIP), playlists, TXT/PDF export and undo for reordering.
 
-[Unreleased]: https://github.com/RenanDiaz/jamman-manager/compare/v0.1.0-rc.1...HEAD
+[Unreleased]: https://github.com/RenanDiaz/jamman-manager/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/RenanDiaz/jamman-manager/compare/v0.1.0-rc.1...v0.1.0
 [0.1.0-rc.1]: https://github.com/RenanDiaz/jamman-manager/releases/tag/v0.1.0-rc.1
