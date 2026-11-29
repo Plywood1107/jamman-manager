@@ -58,11 +58,33 @@ export async function findJamManPorts(
   return [...new Set(knownFirst.map(p => preferCalloutDevice(p.path, platform)))];
 }
 
+/**
+ * The error to show when a pedal's port cannot be opened. On Linux a serial
+ * port belongs to the `dialout` group (`uucp` on Arch), and a user outside it
+ * gets "Permission denied": the pedal is found but cannot be used. serialport
+ * reports it as `Error: Permission denied, cannot open /dev/ttyACM0`.
+ * Anything else is passed on as it is.
+ */
+export function explainOpenError(
+  error: unknown,
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+): unknown {
+  const message = error instanceof Error ? error.message : String(error);
+  if (platform !== 'linux' || !/permission denied|EACCES/i.test(message)) return error;
+  return new Error(
+    `The JamMan is connected on ${path}, but this user is not allowed to use it. ` +
+      'Add your user to the dialout group (sudo usermod -aG dialout $USER; on Arch, the group is uucp), ' +
+      'then restart the computer.',
+    { cause: error },
+  );
+}
+
 /** Opens a serial port and adapts it to `GreenglassTransport`. */
 export async function openSerialTransport(path: string): Promise<GreenglassTransport> {
   const port = new SerialPort({ path, baudRate: 115200, autoOpen: false });
   await new Promise<void>((resolve, reject) =>
-    port.open(error => (error ? reject(error) : resolve())),
+    port.open(error => (error ? reject(explainOpenError(error, path)) : resolve())),
   );
 
   let closed = false;
