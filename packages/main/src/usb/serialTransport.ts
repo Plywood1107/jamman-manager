@@ -59,10 +59,26 @@ export async function findJamManPorts(
 }
 
 /**
- * The error to show when a pedal's port cannot be opened. On Linux a serial
- * port belongs to the `dialout` group (`uucp` on Arch), and a user outside it
- * gets "Permission denied": the pedal is found but cannot be used. serialport
- * reports it as `Error: Permission denied, cannot open /dev/ttyACM0`.
+ * Another program holds the port. Each platform says it differently
+ * (serialport's own wording):
+ * - macOS and Linux: `Error: Resource busy, cannot open …` (EBUSY, the port is
+ *   opened exclusively), or `Error Resource temporarily unavailable Cannot
+ *   lock port` (another process holds its lock).
+ * - Windows: `Opening COM3: Access denied`. A COM port has no per-user
+ *   permissions, so it means another program has it open.
+ */
+function portIsBusy(message: string, platform: NodeJS.Platform): boolean {
+  if (platform === 'win32') return /^Opening .*: Access denied/i.test(message);
+  return /resource busy|EBUSY|cannot lock port/i.test(message);
+}
+
+/**
+ * The error to show when a pedal's port cannot be opened, for the two cases
+ * where the pedal is there but cannot be used:
+ * - On Linux a serial port belongs to the `dialout` group (`uucp` on Arch),
+ *   and a user outside it gets `Error: Permission denied, cannot open …`.
+ * - Another program (DigiTech's JamManager, a serial terminal, another copy
+ *   of this app such as a development build) has the port open.
  * Anything else is passed on as it is.
  */
 export function explainOpenError(
@@ -71,13 +87,22 @@ export function explainOpenError(
   platform: NodeJS.Platform = process.platform,
 ): unknown {
   const message = error instanceof Error ? error.message : String(error);
-  if (platform !== 'linux' || !/permission denied|EACCES/i.test(message)) return error;
-  return new Error(
-    `The JamMan is connected on ${path}, but this user is not allowed to use it. ` +
-      'Add your user to the dialout group (sudo usermod -aG dialout $USER; on Arch, the group is uucp), ' +
-      'then restart the computer.',
-    { cause: error },
-  );
+  if (platform === 'linux' && /permission denied|EACCES/i.test(message)) {
+    return new Error(
+      `The JamMan is connected on ${path}, but this user is not allowed to use it. ` +
+        'Add your user to the dialout group (sudo usermod -aG dialout $USER; on Arch, the group is uucp), ' +
+        'then restart the computer.',
+      { cause: error },
+    );
+  }
+  if (portIsBusy(message, platform)) {
+    return new Error(
+      `The JamMan is connected on ${path}, but another program is using it. ` +
+        "Close any other program that talks to the pedal (DigiTech's JamManager, a serial terminal, another copy of this app), then try again.",
+      { cause: error },
+    );
+  }
+  return error;
 }
 
 /** Opens a serial port and adapts it to `GreenglassTransport`. */

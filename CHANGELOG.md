@@ -17,6 +17,8 @@ aims to follow [Semantic Versioning](https://semver.org/).
   so JamMan models whose USB product ID differs from the Stereo's are no longer missed (#138).
 - On Linux, when the pedal is found but the user may not open its serial port, the app says so and
   explains how to join the `dialout` group, instead of showing the system's "Permission denied".
+- When another program has the pedal's serial port open (DigiTech's JamManager, a serial terminal),
+  the app says so instead of showing "Resource busy" or "Access denied".
 
 ### Added
 

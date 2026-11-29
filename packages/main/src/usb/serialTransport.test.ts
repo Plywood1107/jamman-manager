@@ -42,10 +42,34 @@ describe('explainOpenError', () => {
     expect(explained.cause).toBe(denied);
   });
 
+  it("says when another program has the port open, in each platform's wording", () => {
+    const cases: Array<[string, string, NodeJS.Platform]> = [
+      ['Error: Resource busy, cannot open /dev/cu.usbmodem101', '/dev/cu.usbmodem101', 'darwin'],
+      ['Error: Resource busy, cannot open /dev/ttyACM0', '/dev/ttyACM0', 'linux'],
+      ['Error Resource temporarily unavailable Cannot lock port', '/dev/ttyACM0', 'linux'],
+      ['Error Resource temporarily unavailable Cannot lock port', '/dev/cu.usbmodem101', 'darwin'],
+      ['Opening COM3: Access denied', 'COM3', 'win32'],
+    ];
+    for (const [text, path, platform] of cases) {
+      const original = new Error(text);
+      const explained = explainOpenError(original, path, platform) as Error;
+      expect(explained.message, text).toMatch(`connected on ${path}, but another program`);
+      expect(explained.message).toMatch(/Close any other program that talks to the pedal/);
+      expect(explained.cause).toBe(original);
+    }
+  });
+
   it('passes every other error on unchanged', () => {
     expect(explainOpenError(denied, '/dev/cu.usbmodem101', 'darwin')).toBe(denied);
     expect(explainOpenError(denied, 'COM3', 'win32')).toBe(denied);
-    const busy = new Error('Error: Resource busy, cannot open /dev/ttyACM0');
-    expect(explainOpenError(busy, '/dev/ttyACM0', 'linux')).toBe(busy);
+    for (const [text, platform] of [
+      ['Opening COM3: File not found', 'win32'],
+      ['Error: No such file or directory, cannot open /dev/ttyACM0', 'linux'],
+      ['Error: Resource busy, cannot open /dev/ttyACM0', 'win32'],
+      ['Opening COM3: Access denied', 'linux'],
+    ] as const) {
+      const original = new Error(text);
+      expect(explainOpenError(original, 'x', platform), text).toBe(original);
+    }
   });
 });
