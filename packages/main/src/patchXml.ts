@@ -16,6 +16,8 @@ export type PatchXmlFields = {
   originId: string;
   /** The `device` attribute; anything that is not a plain name falls back to {@link DEFAULT_DEVICE}. */
   device?: string | null;
+  /** The patch's `<Metadata>` element as it was read; anything unsafe is replaced by an empty one. */
+  metadata?: string | null;
 };
 
 /**
@@ -37,6 +39,34 @@ export function cleanDevice(device: unknown): string | null {
 export function readPatchDevice(xml: string | Buffer): string | null {
   const match = PATCH_DEVICE_RE.exec(xml.toString());
   return match ? cleanDevice(match[2]) : null;
+}
+
+/** Text content with only the five XML entities and character references. */
+const XML_TEXT = String.raw`(?:[^<>&]|&(?:amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9A-Fa-f]{1,6});)*`;
+/**
+ * A `<Metadata>` element worth keeping: empty, or simple child elements with
+ * text (`<Metadata><Author>DigiTech</Author></Metadata>` on factory patches).
+ * Anything else (attributes, nesting, comments) is not copied.
+ */
+const METADATA_RE = new RegExp(
+  String.raw`^<Metadata\s*/>$|^<Metadata>(?:\s*<([A-Za-z][\w.-]{0,63})>${XML_TEXT}</\1>)*\s*</Metadata>$`,
+);
+const PATCH_METADATA_RE = /<Metadata\s*\/>|<Metadata>[\s\S]*?<\/Metadata>/;
+const MAX_METADATA_LENGTH = 4096;
+
+/** A `<Metadata>` element that is safe to write back as-is, or null. */
+export function cleanMetadata(metadata: unknown): string | null {
+  return typeof metadata === 'string' &&
+    metadata.length <= MAX_METADATA_LENGTH &&
+    METADATA_RE.test(metadata)
+    ? metadata
+    : null;
+}
+
+/** The `<Metadata>` element of a patch.xml when it is safe to keep, else null. */
+export function readPatchMetadata(xml: string | Buffer): string | null {
+  const match = PATCH_METADATA_RE.exec(xml.toString());
+  return match ? cleanMetadata(match[0]) : null;
 }
 
 /**
@@ -81,7 +111,7 @@ export function buildPatchXml(p: PatchXmlFields): string {
   <SettingsVersion>${escapeXml(String(p.settingsVersion))}</SettingsVersion>
   <ID>${escapeXml(p.id)}</ID>
   <OriginID>${escapeXml(p.originId)}</OriginID>
-  <Metadata/>
+  ${cleanMetadata(p.metadata) ?? '<Metadata/>'}
 </JamManPatch>`.trim();
 }
 

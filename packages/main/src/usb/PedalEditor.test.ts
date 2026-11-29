@@ -192,6 +192,20 @@ describe('device attribute', () => {
       patchXml(dir).replace('device="JamManStereo"', 'device="JamManDelay"'),
     );
 
+  it("an edit keeps the patch's metadata", async () => {
+    pedal.setFile(
+      `${ROOT}Patch01/patch.xml`,
+      patchXml('One').replace(
+        '</JamManPatch>',
+        '<Metadata><Author>DigiTech</Author></Metadata></JamManPatch>',
+      ),
+    );
+    await editor.updatePatch('internal', form('Patch01'));
+    expect(pedal.files.get(`${ROOT}Patch01/patch.xml`)!.toString()).toContain(
+      '<Metadata><Author>DigiTech</Author></Metadata>',
+    );
+  });
+
   it("an edit keeps the patch's device", async () => {
     asDelay('Patch01');
     await editor.updatePatch('internal', form('Patch01'));

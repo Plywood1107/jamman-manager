@@ -488,6 +488,31 @@ describe('patches:update', () => {
     expect(patchXml('Patch02')).toContain('device="JamManDelay"');
   });
 
+  it("keeps the patch's metadata (a factory patch's author)", async () => {
+    const file = path.join(sd.path, 'Patch02', 'patch.xml');
+    fs.writeFileSync(
+      file,
+      patchXml('Patch02').replace(
+        /<Metadata\s*\/>|<Metadata>[\s\S]*?<\/Metadata>/,
+        '<Metadata><Author>DigiTech</Author></Metadata>',
+      ),
+    );
+    await expect(
+      app.invoke('patches:update', {
+        basePath: sd.path,
+        directory: 'Patch02',
+        patchName: 'Renamed',
+        rhythmType: 'Silence',
+        stopMode: 'StopInstantly',
+        settingsVersion: '1',
+        patchID: SD_FIXTURE_PATCHES[1].id,
+        patchOriginID: 'origin-1',
+        phrases: [existingPhrase('Patch02', 'PhraseA')],
+      }),
+    ).resolves.toBe(true);
+    expect(patchXml('Patch02')).toContain('<Metadata><Author>DigiTech</Author></Metadata>');
+  });
+
   it('rewrites the XML, bumps SettingsVersion, keeps IDs and drops removed phrases', async () => {
     await expect(
       app.invoke('patches:update', {

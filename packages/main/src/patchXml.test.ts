@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   buildPatchXml,
   cleanDevice,
+  cleanMetadata,
   DEFAULT_DEVICE,
   deviceFromFolderName,
   readPatchDevice,
+  readPatchMetadata,
 } from './patchXml.js';
 
 const fields = {
@@ -57,5 +59,51 @@ describe('patch.xml device', () => {
     expect(deviceFromFolderName('E:\\JamManStereo\\')).toBe('JamManStereo');
     expect(deviceFromFolderName('/Volumes/JAMMAN')).toBe(null);
     expect(deviceFromFolderName('/Users/me/Backup')).toBe(null);
+  });
+});
+
+describe('patch.xml metadata', () => {
+  // A factory patch of a JamMan Delay (Belege of Suilui1/jamman-card-tool, MIT).
+  const factory = `<?xml version="1.0" encoding="UTF-8" ?>
+<JamManPatch xmlns="http://schemas.digitech.com/JamMan/Patch" device="JamManDelay" version="1">
+  <PatchName>Rock</PatchName>
+  <RhythmType>Silence</RhythmType>
+  <StopMode>StopInstantly</StopMode>
+  <SettingsVersion>0</SettingsVersion>
+  <ID>bc3ab668-1dd2-11b2-bac8-fd6e1ab2266b</ID>
+  <Metadata><Author>DigiTech</Author></Metadata>
+</JamManPatch>`;
+
+  it("keeps a factory patch's metadata through read and write", () => {
+    const metadata = readPatchMetadata(factory);
+    expect(metadata).toBe('<Metadata><Author>DigiTech</Author></Metadata>');
+    const written = buildPatchXml({ ...fields, metadata });
+    expect(written).toContain('<Metadata><Author>DigiTech</Author></Metadata>');
+    expect(written).not.toContain('<Metadata/>');
+  });
+
+  it('writes an empty element without metadata worth keeping', () => {
+    expect(buildPatchXml(fields)).toContain('<Metadata/>');
+    expect(readPatchMetadata('<JamManPatch><PatchName>a</PatchName></JamManPatch>')).toBe(null);
+    expect(readPatchMetadata('<JamManPatch><Metadata /></JamManPatch>')).toBe('<Metadata />');
+  });
+
+  it('only copies simple, well-formed metadata', () => {
+    expect(
+      cleanMetadata('<Metadata>\n  <Author>A &amp; B</Author>\n  <Tag>x</Tag>\n</Metadata>'),
+    ).not.toBe(null);
+    for (const bad of [
+      '<Metadata><Author>a</Other></Metadata>',
+      '<Metadata><Author a="1">x</Author></Metadata>',
+      '<Metadata><A><B>x</B></A></Metadata>',
+      '<Metadata><!-- x --></Metadata>',
+      '<Metadata><Author>a & b</Author></Metadata>',
+      '<Metadata></Metadata><PatchName>evil</PatchName><Metadata/>',
+      `<Metadata><A>${'x'.repeat(5000)}</A></Metadata>`,
+      42,
+    ]) {
+      expect(cleanMetadata(bad)).toBe(null);
+      expect(buildPatchXml({ ...fields, metadata: bad as string })).toContain('<Metadata/>');
+    }
   });
 });
