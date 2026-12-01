@@ -247,8 +247,10 @@ export interface PedalBankInfo {
   path: string;
   /** False for the SD bank when no card is inserted. */
   available: boolean;
-  capacityBytes: number;
-  freeBytes: number;
+  /** Null when the pedal does not report it (the JamMan Delay). */
+  capacityBytes: number | null;
+  /** Null when the pedal does not report it (the JamMan Delay). */
+  freeBytes: number | null;
 }
 
 /** How much of a pedal bank's audio is already on this computer (in the cache). */
@@ -292,9 +294,19 @@ export interface PedalInfo {
   guid: string;
   banks: PedalBankInfo[];
   live: PedalLiveState;
-  /** The command assigned to each footswitch button, e.g. `UndoRedo`. */
-  buttons: Record<PedalButton, string>;
-  /** Commands a button can take (the ones the pedal itself reports). */
+  /**
+   * Whether the pedal reports which patch it has loaded. When false (the
+   * JamMan Delay), `live` stays empty and the app cannot ask before changing
+   * the patch the pedal is using.
+   */
+  reportsLoadedPatch: boolean;
+  /**
+   * The command assigned to each footswitch button, e.g. `UndoRedo`. Null when
+   * the pedal does not report them: its buttons cannot be changed (the JamMan
+   * Delay's are fixed to undo/redo, reverse and tempo).
+   */
+  buttons: Record<PedalButton, string> | null;
+  /** Commands a button can take (the ones the pedal itself reports); empty when `buttons` is null. */
   buttonCommands: string[];
 }
 

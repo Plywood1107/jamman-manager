@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import {
+  FAKE_DELAY_INTERNAL_ROOT,
   FAKE_INTERNAL_ROOT,
   FAKE_SD_ROOT,
   FakePedal,
@@ -42,8 +43,14 @@ function pedalFiles() {
   };
 }
 
-function setup(options: { sdPresent?: boolean; ports?: string[] } = {}) {
-  const fake = new FakePedal({ files: pedalFiles(), sdPresent: options.sdPresent });
+function setup(
+  options: { sdPresent?: boolean; ports?: string[]; model?: 'stereo' | 'delay' } = {},
+) {
+  const fake = new FakePedal({
+    files: options.model === 'delay' ? delayFiles() : pedalFiles(),
+    sdPresent: options.sdPresent,
+    model: options.model,
+  });
   const openTransport = vi.fn(async () => fake.transport);
   const manager = new PedalManager({
     findPorts: async () => options.ports ?? ['/dev/cu.usbmodem101'],
@@ -54,6 +61,18 @@ function setup(options: { sdPresent?: boolean; ports?: string[] } = {}) {
     clientOptions: { requestTimeoutMs: 500 },
   });
   return { fake, manager, openTransport };
+}
+
+/** A JamMan Delay's bank: same layout as the Stereo's, in its own folder. */
+function delayFiles(): Record<string, Buffer | string> {
+  return {
+    [`${FAKE_DELAY_INTERNAL_ROOT}Patch01/patch.xml`]: patchXml('Rock').replace(
+      'device="JamManStereo"',
+      'device="JamManDelay"',
+    ),
+    [`${FAKE_DELAY_INTERNAL_ROOT}Patch01/PhraseA/phrase.xml`]: phraseXml(100),
+    [`${FAKE_DELAY_INTERNAL_ROOT}Patch01/PhraseA/phrase.wav`]: WAV,
+  };
 }
 
 async function collect(stream: ReadableStream<Uint8Array> | null): Promise<Buffer> {
@@ -556,11 +575,54 @@ describe('PedalManager live state and settings', () => {
     ]);
   });
 
+  it('connects to a JamMan Delay, which reports less than the Stereo (#136)', async () => {
+    const { manager, fake } = setup({ model: 'delay' });
+    const info = await manager.connect();
+    expect(info.name).toBe('JamMan Delay');
+    expect(info.banks).toEqual([
+      expect.objectContaining({
+        id: 'internal',
+        available: true,
+        capacityBytes: null,
+        freeBytes: null,
+      }),
+      expect.objectContaining({ id: 'sd', available: true, capacityBytes: null, freeBytes: null }),
+    ]);
+    // It does not say which patch is loaded, so the app cannot follow or protect it.
+    expect(info.reportsLoadedPatch).toBe(false);
+    expect(info.live.patch).toBeNull();
+    // Its footswitch buttons are fixed: nothing is offered, and nothing is sent.
+    expect(info.buttons).toBeNull();
+    expect(info.buttonCommands).toEqual([]);
+    const sent = fake.requests.length;
+    await expect(manager.setButton('left', 'Tempo')).rejects.toThrow(
+      "This pedal's footswitch buttons can't be changed",
+    );
+    expect(fake.requests.length).toBe(sent);
+
+    // Its bank folder works as on the Stereo.
+    expect((await manager.readPatches('internal')).map(p => p.dir)).toEqual(['Patch01']);
+    await manager.updatePatch('internal', form('Patch01', 'Changed'));
+    expect(fake.files.get(`${FAKE_DELAY_INTERNAL_ROOT}Patch01/patch.xml`)!.toString()).toContain(
+      'device="JamManDelay"',
+    );
+    // With no loaded patch reported, the pedal is never told to reload one.
+    expect(fake.commands).toEqual([]);
+  });
+
+  it('reports a JamMan Stereo as following its loaded patch, with free space and buttons', async () => {
+    const { manager } = setup();
+    const info = await manager.connect();
+    expect(info.reportsLoadedPatch).toBe(true);
+    expect(info.banks[1].freeBytes).toBe(26653376 * 1024);
+    expect(info.buttonCommands).toEqual(['UndoRedo', 'Reverse', 'Tempo']);
+  });
+
   it('assigns footswitch commands the pedal knows, and nothing else', async () => {
     const { manager, fake } = setup();
     await manager.connect();
     const info = await manager.setButton('left', 'Tempo');
-    expect(info.buttons.left).toBe('Tempo');
+    expect(info.buttons?.left).toBe('Tempo');
     expect(fake.properties.get(PropertyID.LeftButtonCommand)).toBe('Tempo');
 
     await expect(manager.setButton('left', 'SelfDestruct')).rejects.toThrow(

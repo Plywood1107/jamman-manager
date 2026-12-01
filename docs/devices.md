@@ -6,12 +6,12 @@ To add a model or confirm something below, open a [device report](https://github
 
 ## Summary
 
-| Model          | Bank folder    | Card layout and XML     | USB protocol            | Tested with this app                         |
-| -------------- | -------------- | ----------------------- | ----------------------- | -------------------------------------------- |
-| JamMan Stereo  | `JamManStereo` | confirmed               | confirmed (`1210:0020`) | yes: card and USB, firmware 1.3 (2026-11-08) |
-| JamMan Delay   | `JamManDelay`  | confirmed (third party) | confirmed (third party) | no                                           |
-| JamMan Solo XT | `JamManSoloXT` | confirmed (third party) | assumed                 | no                                           |
-| JamMan Solo HD | unknown        | unknown                 | unknown                 | no                                           |
+| Model          | Bank folder    | Card layout and XML     | USB protocol            | Tested with this app                                 |
+| -------------- | -------------- | ----------------------- | ----------------------- | ---------------------------------------------------- |
+| JamMan Stereo  | `JamManStereo` | confirmed               | confirmed (`1210:0020`) | yes: card and USB, firmware 1.3 (2026-11-08)         |
+| JamMan Delay   | `JamManDelay`  | confirmed (third party) | confirmed (`1210:0020`) | partly: USB identity only, firmware 1.0 (2026-12-01) |
+| JamMan Solo XT | `JamManSoloXT` | confirmed (third party) | assumed                 | no                                                   |
+| JamMan Solo HD | unknown        | unknown                 | unknown                 | no                                                   |
 
 "Third party" means the evidence comes from another project, with its source linked below, not from a pedal tested with JamMan Manager.
 
@@ -26,8 +26,15 @@ To add a model or confirm something below, open a [device report](https://github
 
 - **Evidence:** a factory patch's `patch.xml` and `phrase.xml`, read over USB from a real pedal, in [evidence/jamman-delay-2026-11-20/](evidence/jamman-delay-2026-11-20/SOURCE.md). The same contributor's folder listing over USB (13 patches, `Patch01/PhraseA/phrase.wav`) is recorded in [Suilui1/jamman-card-tool](https://github.com/Suilui1/jamman-card-tool#card-layout) (2026-11-23).
 - **Layout:** same as the Stereo, with the bank folder `JamManDelay` and `device="JamManDelay"` in `patch.xml`. JamMan Manager keeps that value when it writes patches (#136).
-- **USB:** the pedal speaks Greenglass and reports `/mnt/nandfs/JamManDelay/` as its bank. Its **product ID is not confirmed**, so the app looks for any DigiTech (`0x1210`) serial port and checks the family ID instead.
-- **Open:** a first test of JamMan Manager on a real Delay, by card reader and over USB.
+- **USB:** confirmed by the reporter of [#136](https://github.com/RenanDiaz/jamman-manager/issues/136#issuecomment-7302828097) on a JamMan Delay with firmware 1.0 (2026-12-01), with this repository's `tools/greenglass.py info` and macOS System Information:
+  - Same USB IDs as the Stereo: vendor `0x1210`, product `0x0020`.
+  - `WhoAmI`: family ID `93`, device ID `4` (the Stereo is `3`), name `JamMan Delay`.
+  - Banks: `/mnt/nandfs/JamManDelay/` (internal) and `/mnt/sdfs/JamManDelay/` (SD card).
+- **Reports less than the Stereo.** `GetProperties` returns no free space or capacity (`KilobytesAvailableOn*`, `KilobytesCapacityOn*`), no live state (`CurrentBankAndPatch`, `DiskState`, `AudioIsDirty`, `SettingsAreDirty`) and no footswitch buttons (`Left/Middle/RightButtonCommand`). No notifications arrived when the port was opened. What that means in the app:
+  - The pedal dialog says free space is not reported.
+  - The app can't tell which patch is loaded, so it can't ask before changing that patch, and the pedal is never told to reload it. The dialog warns about this.
+  - The footswitch buttons are fixed (manual: left undo/redo, middle reverse, right tempo), and setting one fails on the pedal ([reported](https://github.com/RenanDiaz/jamman-manager/issues/136#issuecomment-7303939841)). The dialog shows them as not changeable.
+- **Open:** a test of writing patches with JamMan Manager, by card reader and over USB.
 
 ## JamMan Solo XT
 

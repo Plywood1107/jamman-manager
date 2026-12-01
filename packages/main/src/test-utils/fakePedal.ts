@@ -20,12 +20,20 @@ import {
 
 export const FAKE_INTERNAL_ROOT = '/mnt/nandfs/JamManStereo/';
 export const FAKE_SD_ROOT = '/mnt/sdfs/JamManStereo/';
+export const FAKE_DELAY_INTERNAL_ROOT = '/mnt/nandfs/JamManDelay/';
+export const FAKE_DELAY_SD_ROOT = '/mnt/sdfs/JamManDelay/';
 
 export type FakePedalOptions = {
   files?: Record<string, Buffer | string>;
   sdPresent?: boolean;
   /** Split every response into chunks of this many bytes (default: whole frames). */
   chunkSize?: number;
+  /**
+   * `delay` reports what a real JamMan Delay does (issue #136): its own name,
+   * device ID and bank folders, and none of the free space, live state and
+   * footswitch button properties the Stereo reports.
+   */
+  model?: 'stereo' | 'delay';
 };
 
 type OpenFile = { path: string; position: number; write: boolean };
@@ -130,6 +138,30 @@ export class FakePedal {
     this.properties.set(PropertyID.RightButtonCommand, 'Tempo');
     this.properties.set(PropertyID.QueueCurrentBehavior, 'RevertToSaved');
     this.properties.set(PropertyID.QueueEmptyBehavior, 'TransitionIfStopped');
+    if (options.model === 'delay') {
+      // What `tools/greenglass.py info` printed for a JamMan Delay, firmware 1.0 (issue #136).
+      this.properties.set(PropertyID.DeviceID, 4);
+      this.properties.set(PropertyID.Name, 'JamMan Delay');
+      this.properties.set(PropertyID.InternalPatchFolderPath, FAKE_DELAY_INTERNAL_ROOT);
+      this.properties.set(PropertyID.RemovablePatchFolderPath, FAKE_DELAY_SD_ROOT);
+      for (const id of [
+        PropertyID.KilobytesCapacityOnNand,
+        PropertyID.KilobytesAvailableOnNand,
+        PropertyID.KilobytesCapacityOnSd,
+        PropertyID.KilobytesAvailableOnSd,
+        PropertyID.CurrentBankAndPatch,
+        PropertyID.DiskState,
+        PropertyID.AudioIsDirty,
+        PropertyID.SettingsAreDirty,
+        PropertyID.LeftButtonCommand,
+        PropertyID.MiddleButtonCommand,
+        PropertyID.RightButtonCommand,
+        PropertyID.QueueCurrentBehavior,
+        PropertyID.QueueEmptyBehavior,
+      ]) {
+        this.properties.delete(id);
+      }
+    }
   }
 
   setFile(path: string, content: Buffer | string, modified = new Date(Date.UTC(2024, 0, 1))) {
@@ -266,11 +298,11 @@ export class FakePedal {
           new PayloadWriter()
             .u32(serial)
             .u16(93)
-            .u16(3)
+            .u16(this.properties.get(PropertyID.DeviceID) as number)
             .u16(1)
-            .u16(0x1300)
+            .u16(this.properties.get(PropertyID.DeviceID) === 4 ? 0x1000 : 0x1300)
             .str('2cacee6c-1dd2-11b2-a18c-23e3633e8a1e')
-            .str('JamMan Stereo')
+            .str(this.properties.get(PropertyID.Name) as string)
             .build(),
         );
       case MessageID.GetPropertiesRequest: {
@@ -295,6 +327,8 @@ export class FakePedal {
       case MessageID.SetPropertyRequest: {
         for (let n = r.u8(); n > 0; n--) r.u16();
         const id = r.u16();
+        // A property the pedal does not have cannot be set (the Delay's footswitch buttons).
+        if (!this.properties.has(id)) return fail('Unknown property');
         this.properties.set(id, id <= 17 ? r.i32() : r.str());
         return ok();
       }
