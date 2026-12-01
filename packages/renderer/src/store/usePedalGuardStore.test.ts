@@ -28,6 +28,7 @@ function pedal(live: Partial<PedalInfo['live']> = {}): PedalInfo {
       settingsDirty: false,
       ...live,
     },
+    reportsLoadedPatch: true,
     buttons: { left: 'UndoRedo', middle: 'Reverse', right: 'Tempo' },
     buttonCommands: ['UndoRedo', 'Reverse', 'Tempo'],
   };

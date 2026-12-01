@@ -118,7 +118,6 @@ export default function PedalDialog({
           <ul aria-label="Banks" className={s.banks}>
             {pedal.banks.map(bank => {
               const isOpenNow = bank.path === currentFolder;
-              const used = bank.capacityBytes - bank.freeBytes;
               const mine = audio?.bank === bank.id ? audio : null;
               return (
                 <li key={bank.id} className={s.bankItem}>
@@ -129,9 +128,11 @@ export default function PedalDialog({
                         {BANK_LABELS[bank.id]}
                       </span>
                       <span className={s.bankMeta}>
-                        {bank.available
-                          ? `${formatBytes(used)} used of ${formatBytes(bank.capacityBytes)}`
-                          : 'No card inserted'}
+                        {!bank.available
+                          ? 'No card inserted'
+                          : bank.capacityBytes === null || bank.freeBytes === null
+                            ? 'Free space not reported by this pedal'
+                            : `${formatBytes(bank.capacityBytes - bank.freeBytes)} used of ${formatBytes(bank.capacityBytes)}`}
                       </span>
                     </span>
                     <span className={s.keys}>
@@ -172,26 +173,44 @@ export default function PedalDialog({
             <h3 id="pedal-buttons" className={s.sectionTitle}>
               Footswitch buttons
             </h3>
-            <div className={s.buttonRow}>
-              {BUTTONS.map(({ id, label }) => (
-                <Field key={id} label={label} htmlFor={`pedal-button-${id}`}>
-                  <Select
-                    id={`pedal-button-${id}`}
-                    value={pedal.buttons[id]}
-                    disabled={busy || settingButton}
-                    onChange={e => setButton(id, e.target.value)}
-                  >
-                    {pedal.buttonCommands.map(command => (
-                      <option key={command} value={command}>
-                        {BUTTON_COMMAND_LABELS[command] ?? command}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ))}
-            </div>
-            <p className={s.bankMeta}>The pedal keeps these when it is turned off.</p>
+            {pedal.buttons ? (
+              <>
+                <div className={s.buttonRow}>
+                  {BUTTONS.map(({ id, label }) => (
+                    <Field key={id} label={label} htmlFor={`pedal-button-${id}`}>
+                      <Select
+                        id={`pedal-button-${id}`}
+                        value={pedal.buttons![id]}
+                        disabled={busy || settingButton}
+                        onChange={e => setButton(id, e.target.value)}
+                      >
+                        {pedal.buttonCommands.map(command => (
+                          <option key={command} value={command}>
+                            {BUTTON_COMMAND_LABELS[command] ?? command}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  ))}
+                </div>
+                <p className={s.bankMeta}>The pedal keeps these when it is turned off.</p>
+              </>
+            ) : (
+              <p className={s.bankMeta}>
+                This pedal&apos;s footswitch buttons can&apos;t be changed from the app.
+              </p>
+            )}
           </section>
+
+          {!pedal.reportsLoadedPatch && (
+            <Notice tone="warning" title="The app can't see which patch is loaded">
+              <p>
+                This pedal doesn&apos;t report which patch it is playing, so the app can&apos;t ask
+                before you change that patch. Switch the pedal to another patch before editing,
+                reordering or restoring the one it is using.
+              </p>
+            </Notice>
+          )}
 
           <Notice title="What works over USB">
             <p>

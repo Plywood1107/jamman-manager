@@ -6,6 +6,13 @@ aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- On a JamMan Delay over USB, the pedal dialog no longer offers footswitch button settings, which
+  are fixed on that pedal and failed with "The pedal did not take the new button setting". It says
+  free space is not reported instead of showing 0 B, and warns that the app can't see which patch
+  the pedal has loaded. The Delay reports none of these (#136).
+
 ## [0.1.0] - 2026-11-29
 
 First stable release. It includes everything in 0.1.0-rc.1 below, plus the changes in this section.

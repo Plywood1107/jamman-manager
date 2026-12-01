@@ -398,6 +398,9 @@ export class PedalManager extends EventEmitter<ManagerEvents> {
   /** Assigns a command to a footswitch button (one the pedal reports, see `buttonCommands`). */
   setButton(button: PedalButton, command: string): Promise<PedalInfo> {
     return this.#change(async (_editor, connection) => {
+      if (!connection.info.buttons) {
+        throw new Error("This pedal's footswitch buttons can't be changed");
+      }
       const property = BUTTON_PROPERTY[button];
       if (property === undefined) throw new Error(`Unknown button: ${String(button)}`);
       if (!connection.info.buttonCommands.includes(command)) {
@@ -1040,7 +1043,12 @@ function buildInfo(
   guid: string,
   properties: Map<number, PropertyValue>,
 ): PedalInfo {
-  const kb = (id: number) => intProperty(properties, id) * 1024;
+  // Not every JamMan reports every property (the Delay reports no free space,
+  // live state or footswitch buttons): a missing one is unknown, not zero.
+  const kb = (id: number) => {
+    const value = properties.get(id);
+    return typeof value === 'number' ? value * 1024 : null;
+  };
   const banks: PedalBankInfo[] = [
     {
       id: 'internal',
@@ -1072,15 +1080,19 @@ function buildInfo(
     settingsDirty: intProperty(properties, PropertyID.SettingsAreDirty) !== 0,
   };
   if (!live.patch) live.bank = null;
-  const buttons = {
-    left: stringProperty(PropertyID.LeftButtonCommand),
-    middle: stringProperty(PropertyID.MiddleButtonCommand),
-    right: stringProperty(PropertyID.RightButtonCommand),
-  };
-  const buttonCommands = [
-    ...new Set([...KNOWN_BUTTON_COMMANDS, ...Object.values(buttons).filter(Boolean)]),
-  ];
-  return { name, firmwareVersion, guid, banks, live, buttons, buttonCommands };
+  const reportsLoadedPatch = properties.has(PropertyID.CurrentBankAndPatch);
+  const reportsButtons = Object.values(BUTTON_PROPERTY).every(id => properties.has(id));
+  const buttons = reportsButtons
+    ? {
+        left: stringProperty(PropertyID.LeftButtonCommand),
+        middle: stringProperty(PropertyID.MiddleButtonCommand),
+        right: stringProperty(PropertyID.RightButtonCommand),
+      }
+    : null;
+  const buttonCommands = buttons
+    ? [...new Set([...KNOWN_BUTTON_COMMANDS, ...Object.values(buttons).filter(Boolean)])]
+    : [];
+  return { name, firmwareVersion, guid, banks, live, reportsLoadedPatch, buttons, buttonCommands };
 }
 
 /**
