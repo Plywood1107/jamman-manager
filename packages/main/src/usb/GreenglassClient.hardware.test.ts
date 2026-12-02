@@ -4,6 +4,10 @@
  * Skipped unless `JAMMAN_USB=1` (run with --no-file-parallelism next to the
  * other hardware tests). The cut request is a file write to a handle that does
  * not exist, so even once completed it writes nothing.
+ *
+ * Run it on its own, or after the other hardware tests: if the recovery fails,
+ * the pedal may stop answering until it is turned off and on again, and every
+ * test after it times out. That may be what happened on a JamMan Delay (#136).
  */
 import { describe, expect, it } from 'vitest';
 import { GreenglassClient } from './GreenglassClient.js';
