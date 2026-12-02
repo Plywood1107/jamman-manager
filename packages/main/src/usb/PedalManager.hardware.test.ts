@@ -55,7 +55,9 @@ describe.skipIf(!enabled)('PedalManager on a real JamMan', () => {
     const info = await pedal.connect();
     expect(info.name).toMatch(/JamMan/);
     expect(info.banks.map(b => b.id)).toEqual(['internal', 'sd']);
-    expect(info.banks[0].capacityBytes).toBeGreaterThan(0);
+    // The JamMan Delay does not report free space or capacity (#136): null, not zero.
+    const capacity = info.banks[0].capacityBytes;
+    if (capacity !== null) expect(capacity).toBeGreaterThan(0);
   });
 
   it('reads the internal bank', async () => {
