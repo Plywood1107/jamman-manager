@@ -6,7 +6,21 @@ Built with Electron, React and TypeScript. Runs on macOS, Windows and Linux.
 
 ![JamMan Manager showing three patches on a card, with Patch02 open in the detail panel and its first phrase playing](docs/images/main-screen.png)
 
-> There is no published release yet. To use the app, [build it from source](#build-installers).
+## Download
+
+Get the installer for your system from the [latest release](https://github.com/RenanDiaz/jamman-manager/releases/latest):
+
+| Platform             | File                                                            |
+| -------------------- | --------------------------------------------------------------- |
+| macOS, Apple silicon | `…-mac-arm64.dmg`                                               |
+| macOS, Intel         | `…-mac-x64.dmg`                                                 |
+| Windows              | `…-win-x64.exe` (installer) or `…-win-x64-portable.exe`         |
+| Linux                | `.AppImage`, `.deb` (Debian/Ubuntu) or `.rpm` (Fedora/openSUSE) |
+
+> [!WARNING]
+> The macOS and Windows installers are not signed yet. On macOS, the first time you open the app, allow it in **System Settings → Privacy & Security**. On Windows, SmartScreen warns before installing: choose **More info → Run anyway**. Auto-update does not work on macOS until the app is signed.
+
+On Linux, using the pedal over USB needs your user in the `dialout` group (see [Over USB](#over-usb)). To build the app yourself, see [Build installers](#build-installers).
 
 ## What it does
 
@@ -26,7 +40,7 @@ Built with Electron, React and TypeScript. Runs on macOS, Windows and Linux.
 
 ## Using it with the pedal
 
-JamMan Manager is built and tested with the **JamMan Stereo**. The JamMan Delay and Solo XT use the same card layout, but nobody has tested them with this app yet. [docs/devices.md](docs/devices.md) lists what is confirmed for each model, and how to help add one.
+JamMan Manager is built and tested with the **JamMan Stereo**. The JamMan Delay has been tested over USB by a user; the Solo XT uses the same card layout, but nobody has tested it with this app yet. [docs/devices.md](docs/devices.md) lists what is confirmed for each model, and how to help add one.
 
 The JamMan Stereo stores each patch as a folder with an XML file and one folder per phrase, both in its internal memory and on the SD card:
 
